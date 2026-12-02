@@ -6,6 +6,7 @@
         xmlns:local="clr-namespace:YSMemiCardsApp.Controls"
         mc:Ignorable="d"
         ShowInTaskbar="False"
+        FocusManager.FocusedElement="{Binding ElementName=WordTextBox}"
         Title="Card Edit Dialog" Height="168" Width="400" WindowStartupLocation="CenterOwner">
     <DockPanel>
         <Grid Margin="5" DockPanel.Dock="Top">
@@ -19,7 +20,7 @@
             </Grid.ColumnDefinitions>
 
             <Label Grid.Row="0" Grid.Column="0" Content="Word:" VerticalAlignment="Center" Margin="5"/>
-            <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Word}" VerticalAlignment="Center" Margin="5"/>
+            <TextBox Grid.Row="0" Grid.Column="1" x:Name="WordTextBox" Text="{Binding Word}" VerticalAlignment="Center" Margin="5"/>
 
             <Label Grid.Row="1" Grid.Column="0" Content="Translation:" VerticalAlignment="Center" Margin="5"/>
             <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Translations}" VerticalAlignment="Center" Margin="5"/>
