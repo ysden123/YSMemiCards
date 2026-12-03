@@ -23,7 +23,11 @@ namespace YSMemiCardsApp.Data
         {
             try
             {
-                return JsonSerializer.Deserialize<Cards>(File.ReadAllText(ThePath));
+                var unsortedCards = JsonSerializer.Deserialize<Cards>(File.ReadAllText(ThePath));
+                if (unsortedCards is null) return null;
+                if (unsortedCards.CardsList is null) return null;
+                unsortedCards.CardsList.Sort((a, b) => string.Compare(a.Word, b.Word));
+                return unsortedCards;
             }
             catch { return null; }
         }
@@ -31,6 +35,7 @@ namespace YSMemiCardsApp.Data
         public void SaveToFile()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ThePath)!);
+            CardsList?.Sort((a, b) => string.Compare(a.Word, b.Word));
             File.WriteAllText(ThePath, JsonSerializer.Serialize(this, SerializerOptions));
         }
     }
