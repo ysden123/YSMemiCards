@@ -7,7 +7,6 @@
         mc:Ignorable="d"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
-        Closing="Window_Closing"
         Title="Card List" Height="450" Width="800">
     <DockPanel>
     <ListView x:Name="cardListView" DockPanel.Dock="Top" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -24,7 +23,6 @@
         <Button x:Name="ButtonAdd" Content="Add" Width="75" Margin="5" Click="AddButton_Click"/>
         <Button x:Name="ButtonEdit" Content="Edit" Width="75" Margin="5" Click="EditButton_Click" IsEnabled="False"/>
         <Button x:Name="ButtonDelete" Content="Delete" Width="75" Margin="5" Click="DeleteButton_Click" IsEnabled="False"/>
-        <Button x:Name="ButtonSave" Content="Save" Width="75" Margin="5" Click="SaveButton_Click" IsEnabled="False"/>
     </StackPanel>
 </DockPanel>
 </Window>

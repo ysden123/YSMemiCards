@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using YSMemiCardsApp.Data;
+using YSMemiCardsApp.Service;
 
 namespace YSMemiCardsApp.Controls
 {
@@ -14,13 +15,15 @@ namespace YSMemiCardsApp.Controls
     {
         private readonly ObservableCollection<Card> _cardsViewList;
         private readonly ICollectionView _cardListView;
-        private bool _changed = false;
 
-        public CardListDialog(Cards cards)
+        private readonly CardService? _cardService;
+
+        public CardListDialog()
         {
             InitializeComponent();
 
-            _cardsViewList = new ObservableCollection<Card>(cards.CardsList);
+            _cardService = new CardService(Serilog.Log.Logger);
+            _cardsViewList = new ObservableCollection<Card>(_cardService?.GetCardsAsync().GetAwaiter().GetResult() ?? []);
             cardListView.ItemsSource = _cardsViewList;
             _cardListView = CollectionViewSource.GetDefaultView(_cardsViewList);
         }
@@ -40,9 +43,9 @@ namespace YSMemiCardsApp.Controls
             var result = dialog.ShowDialog();
             if (result == true)
             {
+                _cardService?.AddAsync(card).GetAwaiter().GetResult();
                 _cardsViewList.Add(card);
                 _cardListView.Refresh();
-                _changed = true;
                 ChangeButtonAvalability();
             }
         }
@@ -60,8 +63,8 @@ namespace YSMemiCardsApp.Controls
                 var result = dialog.ShowDialog();
                 if (result == true)
                 {
+                    _cardService?.UpdateAsync(card).GetAwaiter().GetResult();
                     _cardListView.Refresh();
-                    _changed = true;
                     ChangeButtonAvalability();
                 }
             }
@@ -74,25 +77,11 @@ namespace YSMemiCardsApp.Controls
             {
                 if (_cardsViewList.Remove(card))
                 {
+                    _cardService?.DeleteAsync(card).GetAwaiter().GetResult();
                     _cardListView.Refresh();
-                    _changed = true;
                     ChangeButtonAvalability();
                 }
             }
-        }
-
-        private void SaveButton_Click(object? sender, RoutedEventArgs e)
-        {
-            SaveChanges();
-        }
-
-        private void SaveChanges()
-        {
-            var cards = new Cards { CardsList = new List<Card>([.. _cardsViewList]) };
-            cards.SaveToFile();
-            _changed = false;
-            _cardListView.Refresh();
-            ChangeButtonAvalability();
         }
 
         private void CardListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -102,7 +91,6 @@ namespace YSMemiCardsApp.Controls
 
         private void ChangeButtonAvalability()
         {
-            ButtonSave.IsEnabled = _changed;
             if (cardListView.SelectedItem == null)
             {
                 ButtonEdit.IsEnabled = false;
@@ -113,25 +101,6 @@ namespace YSMemiCardsApp.Controls
                 ButtonEdit.IsEnabled = true;
                 ButtonDelete.IsEnabled = true;
             }
-        }
-
-        private void Window_Closing(object sender, CancelEventArgs e)
-        {
-            if (_changed)
-            {
-                var result = MessageBox.Show("You have unsaved changes. Do you want to save them before closing?", "Unsaved Changes", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
-                if (result == MessageBoxResult.Yes)
-                {
-                    SaveChanges();
-                    e.Cancel = false;
-                }
-                else if (result == MessageBoxResult.Cancel)
-                {
-                    e.Cancel = true;
-                }
-            }
-            else
-                e.Cancel = false;
         }
     }
 }

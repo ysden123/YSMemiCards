@@ -1,22 +1,16 @@
-﻿using System.Text.Json.Serialization;
-
-namespace YSMemiCardsApp.Data
+﻿namespace YSMemiCardsApp.Data
 {
     public record Card
     {
-        [JsonPropertyName("word")]
+        public Int64 Id { get; set; }
         public string Word { get; set; } = string.Empty;
 
-        [JsonPropertyName("translations")]
         public string Translations { get; set; } = string.Empty;
 
-        [JsonPropertyName("createdAt")]
         public DateTime? CreatedAt { get; init; }
 
-        [JsonPropertyName("lastTimeUsed")]
         public DateTime? LastTimeUsed { get; set; }
 
-        [JsonPropertyName("level")]
         public DifficultyLevel Level { get; set; } = DifficultyLevel.Hard;
 
         public virtual bool Equals(Card? other)

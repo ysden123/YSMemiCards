@@ -1,6 +1,8 @@
-﻿using System.Windows;
+﻿using Serilog;
+using System.Windows;
 using YSMemiCardsApp.Controls;
 using YSMemiCardsApp.Data;
+using YSMemiCardsApp.Service;
 
 namespace YSMemiCardsApp
 {
@@ -9,11 +11,23 @@ namespace YSMemiCardsApp
     /// </summary>
     public partial class MainWindow : Window
     {
-        private Cards _cards;
+        private readonly ILogger _logger;
+        private readonly CardService? _cardService;
+
         public MainWindow()
         {
             InitializeComponent();
-            _cards = Cards.LoadFromFile() ?? new Cards();
+#if DEBUG
+            LogBuilder.Initialize("YSMemiCards", "YSMemiCards-debug");
+#else
+            LogBuilder.Initialize("YSMemiCards", "YSMemiCards");
+#endif
+            _logger ??= Log.ForContext<MainWindow>();
+
+            ConnectionService.Initialize(DataSourceBuilder.BuildeDataSource("YSMemiCards", "YSMemiCards"), _logger);
+
+            _cardService = new CardService(Log.Logger);
+
             System.Reflection.Assembly assembly = System.Reflection.Assembly.GetExecutingAssembly();
             System.Diagnostics.FileVersionInfo fvi = System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location);
             if (fvi != null && fvi.FileVersion != null)
@@ -25,25 +39,23 @@ namespace YSMemiCardsApp
 
         private void CardstMenuItemClick(object sender, RoutedEventArgs e)
         {
-            new CardListDialog(_cards)
+            new CardListDialog()
             {
                 Owner = Window.GetWindow(this)
             }.ShowDialog();
-
-            _cards = Cards.LoadFromFile() ?? new Cards();
         }
 
         private void StudyMenuItemClick(object sender, RoutedEventArgs e)
         {
-            var cardsToStudy = BuildListToStudy();
+            var cardsToStudy = BuildListToStudy;
 
-            if (cardsToStudy.CardsList.Count == 0)
+            if (!cardsToStudy!.Any())
             {
                 MessageBox.Show("No cards to study.", "Study Options", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            MessageBoxResult result = MessageBox.Show($"Totoal card number {_cards.CardsList.Count}\nCards to study: {cardsToStudy.CardsList.Count}\nDo you want to study?", "Study Options",
+            MessageBoxResult result = MessageBox.Show($"Cards to study: {cardsToStudy!.Count()}\nDo you want to study?", "Study Options",
                 MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (result != MessageBoxResult.Yes)
             {
@@ -51,7 +63,7 @@ namespace YSMemiCardsApp
             }
 
             Window? owner = Window.GetWindow(this);
-            foreach (var card in cardsToStudy!.CardsList)
+            foreach (var card in cardsToStudy)
             {
                 var wordShownDialog = new AppMessageBox($"Word: {card.Word}\n\nPress OK to see the translation.")
                 {
@@ -69,36 +81,33 @@ namespace YSMemiCardsApp
                     card.Level = responseDialog.DifficultyLevel;
                     card.LastTimeUsed = DateTime.Now;
                 }
-            }
 
-            _cards.SaveToFile();
-            _cards = Cards.LoadFromFile() ?? new Cards();
+                _cardService?.UpdateAsync(card).GetAwaiter().GetResult();
+            }
         }
 
-        private Cards BuildListToStudy()
+        private IEnumerable<Card> BuildListToStudy
         {
-            var configuration = Configuration.LoadFromFile();
-            var cardsToStudy = new Cards();
-
-            if (_cards == null)
+            get
             {
+                var configuration = Configuration.LoadFromFile();
+                List<Card> cardsToStudy = [];
+                var cards = _cardService?.GetCardsAsync().GetAwaiter().GetResult() ?? [];
+
+                foreach (var card in cards)
+                {
+                    bool shouldStudyCard =
+                        (card.LastTimeUsed == null)
+                        || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > configuration!.FirstDays && card.Level < DifficultyLevel.Medium)
+                        || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > configuration!.SecondDays && card.Level < DifficultyLevel.Easy)
+                        || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > 10);
+                    if (shouldStudyCard)
+                    {
+                        cardsToStudy.Add(card);
+                    }
+                }
                 return cardsToStudy;
             }
-
-            foreach (var card in _cards.CardsList)
-            {
-                // todo: add logic to determine which cards to study
-                bool shouldStudyCard =
-                    (card.LastTimeUsed == null)
-                    || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > configuration!.FirstDays && card.Level < DifficultyLevel.Medium)
-                    || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > configuration!.SecondDays && card.Level < DifficultyLevel.Easy)
-                    || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > 10);
-                if (shouldStudyCard)
-                {
-                    cardsToStudy.CardsList.Add(card);
-                }
-            }
-            return cardsToStudy;
         }
 
         private void ConfigurationMenuItemClick(object sender, RoutedEventArgs e)
