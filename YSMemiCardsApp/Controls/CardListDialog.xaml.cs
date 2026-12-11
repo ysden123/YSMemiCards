@@ -43,19 +43,39 @@ namespace YSMemiCardsApp.Controls
             var result = dialog.ShowDialog();
             if (result == true)
             {
-                _cardService?.AddAsync(card).GetAwaiter().GetResult();
-                _cardsViewList.Add(card);
-                _cardListView.Refresh();
-                ChangeButtonAvalability();
+                var errorMessage = _cardService?.AddAsync(card).GetAwaiter().GetResult();
+                if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    MessageBox.Show(errorMessage, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                else
+                {
+                    _cardsViewList.Add(card);
+                    _cardListView.Refresh();
+                    ChangeButtonAvalability();
+                }
             }
         }
 
         private void EditButton_Click(object sender, RoutedEventArgs e)
         {
             var card = cardListView.SelectedItem as Card;
+            
+
             if (card != null)
             {
-                var dialog = new CardEditDialog(card)
+                var editedCard = new Card // Создаем копию для редактирования
+                {
+                    Id = card!.Id,
+                    Word = card!.Word,
+                    Translations = card!.Translations,
+                    CreatedAt = card!.CreatedAt,
+                    LastTimeUsed = card?.LastTimeUsed,
+                    Level = card!.Level
+                };
+
+                var dialog = new CardEditDialog(editedCard)
                 {
                     Owner = Window.GetWindow(this)
                 };
@@ -63,9 +83,23 @@ namespace YSMemiCardsApp.Controls
                 var result = dialog.ShowDialog();
                 if (result == true)
                 {
-                    _cardService?.UpdateAsync(card).GetAwaiter().GetResult();
-                    _cardListView.Refresh();
-                    ChangeButtonAvalability();
+                    var errorMessage = _cardService?.UpdateAsync(editedCard).GetAwaiter().GetResult();
+                    if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        MessageBox.Show(errorMessage, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                    else
+                    {
+                        card.Id = editedCard.Id;
+                        card.Word = editedCard.Word;
+                        card.Translations = editedCard.Translations;
+                        card.LastTimeUsed = editedCard.LastTimeUsed;
+                        card.Level = editedCard.Level;
+
+                        _cardListView.Refresh();
+                        ChangeButtonAvalability();
+                    }
                 }
             }
         }

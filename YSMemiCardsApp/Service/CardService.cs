@@ -1,6 +1,7 @@
 ﻿using Dapper;
 using Microsoft.Data.Sqlite;
 using Serilog;
+using System.Windows;
 using YSMemiCardsApp.Data;
 
 namespace YSMemiCardsApp.Service
@@ -20,7 +21,7 @@ namespace YSMemiCardsApp.Service
                 command.CommandText = """
                 CREATE TABLE IF NOT EXISTS cards (
                     id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-                    word TEXT NOT NULL,
+                    word TEXT NOT NULL UNIQUE,
                     translations TEXT NOT NULL,
                     createdAt DATETIME,
                     lastTimeUsed DATETIME,
@@ -36,7 +37,7 @@ namespace YSMemiCardsApp.Service
             }
         }
 
-        public async Task AddAsync(Card card)
+        public async Task<string?> AddAsync(Card card)
         {
             // Id в SQL не передаем — SQLite сгенерирует его автоматически и вернет через RETURNING
             const string sql = """
@@ -45,8 +46,22 @@ namespace YSMemiCardsApp.Service
                     RETURNING Id;
                     """;
 
-            int newId = await Connection.ExecuteScalarAsync<int>(sql, card);
-            card?.Id = newId; // сразу записываем сгенерированный Id в объект
+            try
+            {
+                int newId = await Connection.ExecuteScalarAsync<int>(sql, card);
+                card?.Id = newId; // сразу записываем сгенерированный Id в объект
+                return null;
+            }
+            catch (SqliteException ex) when (ex.SqliteExtendedErrorCode == 2067) // SQLITE_CONSTRAINT_UNIQUE
+            {
+                // Нарушение уникальности (например, дубликат Word или ID)
+                return "Такое слово уже есть в словаре.";
+            }
+            catch (Exception ex)
+            {
+                log.Error(ex, "Error adding new card with word {CardWord}", card.Word);
+                return ex.Message; // Возвращаем сообщение об ошибке, чтобы его можно было показать пользователю
+            }
         }
 
         public async Task DeleteAsync(Card card)
@@ -78,7 +93,7 @@ namespace YSMemiCardsApp.Service
             }
         }
 
-        public async Task UpdateAsync(Card card)
+        public async Task<string?> UpdateAsync(Card card)
         {
             try
             {
@@ -94,13 +109,20 @@ namespace YSMemiCardsApp.Service
                 var result = await Connection.ExecuteAsync(sql, card);
                 if (result == 0)
                 {
-                    log.Warning("No card found with Id {CardId} to update", card.Id);
+                    return $"No card found with Id {card.Id} to update.";
                 }
+
+                return null; // Возвращаем null, если обновление прошло успешно
+            }
+            catch (SqliteException ex) when (ex.SqliteExtendedErrorCode == 2067) // SQLITE_CONSTRAINT_UNIQUE
+            {
+                // Нарушение уникальности (например, дубликат Word или ID)
+                return "Такое слово уже есть в словаре.";
             }
             catch (Exception ex)
             {
                 log.Error(ex, "Error updating card with Id {CardId}", card.Id);
-                throw;
+                return ex.Message;
             }
         }
     }
