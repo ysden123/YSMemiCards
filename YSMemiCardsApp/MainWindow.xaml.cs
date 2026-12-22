@@ -98,15 +98,55 @@ namespace YSMemiCardsApp
                 {
                     bool shouldStudyCard =
                         (card.LastTimeUsed == null)
-                        || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > configuration!.FirstDays && card.Level < DifficultyLevel.Medium)
-                        || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > configuration!.SecondDays && card.Level < DifficultyLevel.Easy)
-                        || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > 10);
+                        || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > configuration!.FirstDays && card.Level < DifficultyLevel.Medium)   // Hard
+                        || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > configuration!.SecondDays && card.Level < DifficultyLevel.Easy)    // Medium
+                        || ((DateTime.Now - card.LastTimeUsed).Value.TotalDays > configuration!.ThirdDays);                                         // Easy
                     if (shouldStudyCard)
                     {
                         cardsToStudy.Add(card);
                     }
                 }
                 return cardsToStudy;
+            }
+        }
+
+        private DateTime? GetNextStudyTime
+        {
+            get
+            {
+                var configuration = Configuration.LoadFromFile();
+                DateTime? resultNextStudyTime = null;
+                DateTime? nextStudyTime = null;
+                var cards = _cardService?.GetCardsAsync().GetAwaiter().GetResult() ?? [];
+                foreach (var card in cards)
+                {
+                    if (card.LastTimeUsed == null)
+                    {
+                        nextStudyTime = DateTime.Now;
+                    }
+                    else
+                    {
+                        nextStudyTime = card.Level switch
+                        {
+                            DifficultyLevel.Easy => card.LastTimeUsed.Value.AddDays(configuration!.ThirdDays),
+                            DifficultyLevel.Medium => card.LastTimeUsed.Value.AddDays(configuration!.SecondDays),
+                            DifficultyLevel.Hard => card.LastTimeUsed.Value.AddDays(configuration!.FirstDays),
+                            _ => null
+                        };
+                    }
+
+                    if (nextStudyTime != null && (resultNextStudyTime == null || nextStudyTime < resultNextStudyTime))
+                    {
+                        resultNextStudyTime = nextStudyTime;
+                    }
+                }
+
+                if (resultNextStudyTime != null && resultNextStudyTime < DateTime.Now)
+                {
+                    resultNextStudyTime = DateTime.Now;
+                }
+
+                return resultNextStudyTime;
             }
         }
 
@@ -125,6 +165,12 @@ namespace YSMemiCardsApp
             {
                 Configuration.SaveToFile(configuration);
             }
+        }
+
+        private void FindNextStudyTimeMenuItemClick(object sender, RoutedEventArgs e)
+        {
+            DateTime? nextStudyTime = GetNextStudyTime;
+            MessageBox.Show(nextStudyTime != null ? $"Next study time: {nextStudyTime}" : "No cards to study.", "Next Study Time", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 }

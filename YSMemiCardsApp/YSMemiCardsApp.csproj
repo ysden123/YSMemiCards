@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <AssemblyVersion>3.0.1</AssemblyVersion>
+    <AssemblyVersion>3.1.0</AssemblyVersion>
     <ApplicationIcon>YSMemiCardsApp.ico</ApplicationIcon>
   </PropertyGroup>
 

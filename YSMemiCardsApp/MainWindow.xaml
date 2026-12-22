@@ -12,6 +12,7 @@
             <MenuItem Header="Actions">
                 <MenuItem Header="Configuration" Click="ConfigurationMenuItemClick"/>
                 <MenuItem Header="Cards" Click="CardstMenuItemClick"/>
+                <MenuItem Header="Find next study time" Click="FindNextStudyTimeMenuItemClick"/>
                 <MenuItem Header="Study" Click="StudyMenuItemClick"/>
             </MenuItem>
         </Menu>
